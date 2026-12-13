@@ -176,12 +176,17 @@ ALM_PROTO_OPT(vrs8_tanhf)(v_f32x8_t x)
      * Fall back to scalar tanhf() only when a lane is NaN or a nonzero subnormal.
      */
     if (unlikely(any_v8_u32_loop(cond))) {
-        v_f32x8_t signed_one = as_v8_f32_u32(sign | _MM256_SET1_I32(0x3F800000u));
+        const v_u32x8_t one_bits = _MM256_SET1_I32(0x3F800000u);
+        const v_u32x8_t inf_bits = _MM256_SET1_I32(0x7F800000u);
+        const v_u32x8_t zero_bits = _MM256_SET1_I32(0);
+        const v_u32x8_t min_norm = _MM256_SET1_I32(0x00800000u);
+
+        v_f32x8_t signed_one = as_v8_f32_u32(sign | one_bits);
         result = _mm256_blendv_ps(result, signed_one, as_v8_f32_u32(c_sat));
         result = _mm256_blendv_ps(result, x, as_v8_f32_u32(c_small));
 
-        v_u32x8_t is_nan = ux > _MM256_SET1_I32(0x7F800000u);
-        v_u32x8_t is_sub_nz = (ux > _MM256_SET1_I32(0)) & (ux < _MM256_SET1_I32(0x00800000u));
+        v_u32x8_t is_nan = ux > inf_bits;
+        v_u32x8_t is_sub_nz = (ux > zero_bits) & (ux < min_norm);
         v_u32x8_t special = is_nan | is_sub_nz;
         if (unlikely(any_v8_u32_loop(special))) {
             result = tanhf_specialcase(x, result, special, sign);
